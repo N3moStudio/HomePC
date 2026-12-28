@@ -12,13 +12,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: homepc-device-build
+  group: homepc-${{ inputs.include_iphone && 'device' || 'windows' }}-build
   cancel-in-progress: false
 
 jobs:
   windows:
     if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-11-arm, cpu: arm64, goarch: arm64, machine: "AA64", label: ARM64, fixture: pairing-fixture}
+          - {runner: windows-2022, cpu: x64, goarch: amd64, machine: "8664", label: x64, fixture: pairing-fixture-x64}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     env:
       CGO_ENABLED: "0"
@@ -30,17 +36,26 @@ jobs:
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
         with:
           go-version-file: windows-app/go.mod
+          architecture: ${{ matrix.cpu }}
           cache: false
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: "22"
+          architecture: ${{ matrix.cpu }}
           package-manager-cache: false
 
       - name: Test Windows setup and launch the pairing window
         working-directory: windows-app
         shell: pwsh
         run: |
+          $cpu = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+          $hostArch = go env GOHOSTARCH
+          $target = go env GOARCH
+          Write-Host "Windows $cpu, Go host $hostArch, Go target $target"
+          if ($cpu -ne '${{ matrix.cpu }}' -or $hostArch -ne '${{ matrix.goarch }}' -or $target -ne $hostArch) {
+            throw 'The test requires a native Go compiler and a matching Windows runner.'
+          }
           $env:HOMEPC_QR_OUT = "$env:RUNNER_TEMP/app-qr.png"
           go mod verify
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -57,18 +72,25 @@ jobs:
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: pairing-fixture
+          name: ${{ matrix.fixture }}
           path: ${{ runner.temp }}/pairing.txt
           if-no-files-found: error
           retention-days: 1
 
-      - name: Build the x64 Windows companion
+      - name: Build and verify the ${{ matrix.label }} Windows companion
         shell: pwsh
         working-directory: windows-app
         run: |
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP/HomePC-Windows"
           go build -trimpath -buildvcs=false -ldflags "-s -w -H=windowsgui" -o "$out/HomePC-Windows.exe" .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = [IO.File]::ReadAllBytes("$out/HomePC-Windows.exe")
+          $offset = [BitConverter]::ToInt32($exe, 0x3c)
+          $machine = [BitConverter]::ToUInt16($exe, $offset + 4).ToString('X4')
+          if ([BitConverter]::ToUInt32($exe, $offset) -ne 0x4550 -or $machine -ne '${{ matrix.machine }}') {
+            throw "Unexpected Windows executable format or architecture $machine"
+          }
+          Write-Host "Verified ${{ matrix.label }} executable, PE machine 0x$machine"
           Copy-Item THIRD-PARTY.txt, ../HOMEPC.md, ../BUILD-HOMEPC.md -Destination $out
           (Get-Content -Raw README.md).Replace('../HOMEPC.md','HOMEPC.md') | Set-Content "$out/README.md" -Encoding utf8
           Copy-Item ../windows-setup/Pair-HomePC.ps1, ../windows-setup/qrcode.js, ../windows-setup/LICENSE-qrcode.txt -Destination $out
@@ -77,7 +99,7 @@ jobs:
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: HomePC-Windows
+          name: HomePC-Windows-${{ matrix.label }}
           path: ${{ runner.temp }}/HomePC-Windows/
           if-no-files-found: error
           retention-days: 3
@@ -97,6 +119,14 @@ jobs:
         with:
           name: pairing-fixture
           path: ${{ runner.temp }}
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: pairing-fixture-x64
+          path: ${{ runner.temp }}/x64
+
+      - name: Compare the ARM64 and x64 Windows pairing codes
+        run: cmp "$RUNNER_TEMP/pairing.txt" "$RUNNER_TEMP/x64/pairing.txt"
 
       - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
         with:

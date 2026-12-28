@@ -178,7 +178,11 @@ func (w *window) event(hwnd win.HWND, msg uint32, wp, lp uintptr) uintptr {
 		case refreshID:
 			w.refresh()
 		case guideID:
-			win.MessageBox(hwnd, wide(guide), wide("Home PC  •  Setup guide"), win.MB_OK)
+			instructions := guide
+			if runtime.GOARCH == "arm64" {
+				instructions = "On this Windows ARM64 PC, choose Tailscale ARM64 and RustDesk AArch64 (ARM64).\n\n" + guide
+			}
+			win.MessageBox(hwnd, wide(instructions), wide("Home PC  •  Setup guide"), win.MB_OK)
 		case tailscaleID:
 			w.open("https://tailscale.com/download/windows")
 		case rustDeskID:

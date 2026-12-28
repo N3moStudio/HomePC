@@ -2,6 +2,8 @@
 
 Home PC pairs a Windows setup companion with a custom RustDesk iPhone client. The official Windows RustDesk service stays unchanged. Use [HOMEPC.md](HOMEPC.md) for the phone and PC setup. The illustrations and iOS icon are original. The upstream source remains under its [AGPL-3.0 licence](LICENCE). The optional offline QR generator is [qrcode-generator 1.4.4](https://github.com/kazuhikoarase/qrcode-generator) under the [MIT licence](windows-setup/LICENSE-qrcode.txt).
 
+Get the [unsigned test downloads and their matching source](https://github.com/N3moStudio/HomePC/releases/tag/homepc-1.5.5-test.1). The Windows ARM64 installer hint is the only app change since the iPhone build.
+
 ## Build and test with GitHub Actions
 
 The [Home PC workflow](https://github.com/N3moStudio/HomePC/actions/workflows/homepc-ios.yml) runs manually on the public `main` branch of `N3moStudio/HomePC`. Logs and artifacts are public. Use only fictional pairing data. Keep signing material, passwords, account details and device identifiers off GitHub.

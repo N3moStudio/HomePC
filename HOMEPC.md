@@ -1,5 +1,7 @@
 # Home PC for Windows and iPhone
 
+**[Windows ARM64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-Windows-ARM64.zip) · [iPhone IPA](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-unsigned.ipa) · [Windows x64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-Windows-x64.zip)** · [Checksums](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/SHA256SUMS.txt)
+
 **Windows is ready for a local setup check.** On Windows 11 on Arm, extract **HomePC-Windows-ARM64.zip** and open **HomePC-Windows.exe**. Use **HomePC-Windows-x64.zip** for Intel or AMD 64-bit PCs on Windows 10 or 11. The development executable is unsigned. Check its SHA-256 against the included checksum and keep Windows security protections on. Select **Setup guide** for instructions or **Refresh** after each change. The companion checks local settings, displays a code and can be closed after pairing. The official RustDesk service handles all remote input and screen sharing.
 
 **Sign the unsigned iPhone build on a trusted device before installing.** It is a personal client based on [RustDesk 1.5.5](https://github.com/rustdesk/rustdesk/releases/tag/1.5.5) that connects to one Windows computer. The official RustDesk mobile app cannot use this custom QR format. See [BUILD-HOMEPC.md](BUILD-HOMEPC.md). For the first test, wait to enable remote access until you have the signed app on your phone.

@@ -1,12 +1,16 @@
 # Home PC for iPhone
 
-[Windows and iPhone setup](HOMEPC.md) · [Build steps, verification and changes](BUILD-HOMEPC.md)
+**[Windows ARM64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-Windows-ARM64.zip) · [iPhone IPA](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-unsigned.ipa) · [Windows x64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-Windows-x64.zip)** · [Checksums](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/SHA256SUMS.txt)
 
-Home PC connects an iPhone to one Windows PC through Tailscale. On Windows 11 on Arm, use **HomePC-Windows-ARM64.zip**. For Intel or AMD PCs, use **HomePC-Windows-x64.zip**. The [Windows companion](windows-app/README.md) checks the PC and shows a pairing code. After a successful login you can reconnect with Face ID or Touch ID. The official Windows RustDesk service handles the desktop. The Windows app and iPhone builds are unsigned. Test with a disposable password on your own devices before relying on remote access.
+Home PC connects an iPhone to a Windows PC through Tailscale. Pair once using the QR code on your PC. On later connections, tap Connect and approve Face ID or Touch ID if you enabled password saving.
 
-[Run or view the Windows and iPhone build](https://github.com/N3moStudio/HomePC/actions/workflows/homepc-ios.yml) · [Test pairing on iPhone Simulator](https://github.com/N3moStudio/HomePC/actions/workflows/ios-simulator.yml)
+1. Choose **Windows ARM64** for Windows 11 on Arm or **Windows x64** for Intel and AMD PCs. The [Windows companion](windows-app/README.md) checks your configuration and displays the pairing code. The official RustDesk Windows service handles the desktop.
+2. Sign the **iPhone IPA** locally for iOS 15 or later. The same app connects to either Windows version.
+3. Follow [the setup guide](HOMEPC.md) and test with a disposable password before relying on remote access.
 
-**This is a public development project.** Build logs and unsigned artifacts use a fictional PC. Keep passwords, pairing codes, device identifiers, signing keys and provisioning profiles off GitHub. Sign the iPhone app locally.
+[Test build and limitations](https://github.com/N3moStudio/HomePC/releases/tag/homepc-1.5.5-test.1) · [Build and verification record](BUILD-HOMEPC.md) · [Run builds](https://github.com/N3moStudio/HomePC/actions/workflows/homepc-ios.yml) · [Run simulator test](https://github.com/N3moStudio/HomePC/actions/workflows/ios-simulator.yml)
+
+**This is a public development project.** Both apps are unsigned. Automated checks use a fictional PC. Keep passwords, pairing codes, device identifiers, signing keys and provisioning profiles off GitHub. Sign the iPhone app locally.
 
 <img src="docs/homepc/iphone.png" width="580" alt="The Home PC pairing and saved computer screens">
 

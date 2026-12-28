@@ -1,0 +1,41 @@
+name: Home PC iPhone Simulator
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      from_windows:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  pairing:
+    if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        if: inputs.from_windows
+        with:
+          name: pairing-fixture
+          path: ${{ runner.temp }}
+
+      - name: Use the same fictional PC for a standalone test
+        if: ${{ !inputs.from_windows }}
+        run: printf '%s' 'homepc-v1:atlas.tail123.ts.net' > "$RUNNER_TEMP/pairing.txt"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: "3.24.5"
+          cache: false
+
+      - name: Pair, read back and forget the PC on an iPhone simulator
+        run: bash homepc-tests/iphone/simulator.sh "$RUNNER_TEMP/pairing.txt"

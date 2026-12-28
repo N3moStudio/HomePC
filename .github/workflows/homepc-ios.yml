@@ -128,6 +128,13 @@ jobs:
     if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' && inputs.include_iphone
     uses: ./.github/workflows/bridge.yml
 
+  simulator:
+    needs: windows
+    if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' && inputs.include_iphone
+    uses: ./.github/workflows/ios-simulator.yml
+    with:
+      from_windows: true
+
   iphone:
     needs: [checks, bridge]
     if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' && inputs.include_iphone
@@ -220,7 +227,3 @@ jobs:
             ${{ runner.temp }}/device/HomePC-unsigned.ipa.sha256
           if-no-files-found: error
           retention-days: 3
-
-      - name: Exercise pairing and forgetting on an iPhone simulator
-        timeout-minutes: 15
-        run: bash homepc-tests/iphone/simulator.sh "$RUNNER_TEMP/pairing.txt"

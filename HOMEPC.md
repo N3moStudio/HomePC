@@ -2,7 +2,7 @@
 
 **Windows is ready for a local setup check.** On Windows 11 on Arm, extract **HomePC-Windows-ARM64.zip** and open **HomePC-Windows.exe**. Use **HomePC-Windows-x64.zip** for Intel or AMD 64-bit PCs on Windows 10 or 11. The development executable is unsigned. Check its SHA-256 against the included checksum and keep Windows security protections on. Select **Setup guide** for instructions or **Refresh** after each change. The companion checks local settings, displays a code and can be closed after pairing. The official RustDesk service handles all remote input and screen sharing.
 
-**The iPhone app still needs a Mac build and signing.** It is a personal client based on [RustDesk 1.5.5](https://github.com/rustdesk/rustdesk/releases/tag/1.5.5) that connects to one Windows computer. The official RustDesk mobile app cannot use this custom QR format. See [BUILD-HOMEPC.md](BUILD-HOMEPC.md). You can check the PC now and wait to enable remote access until you have an iPhone build.
+**Sign the unsigned iPhone build on a trusted device before installing.** It is a personal client based on [RustDesk 1.5.5](https://github.com/rustdesk/rustdesk/releases/tag/1.5.5) that connects to one Windows computer. The official RustDesk mobile app cannot use this custom QR format. See [BUILD-HOMEPC.md](BUILD-HOMEPC.md). For the first test, wait to enable remote access until you have the signed app on your phone.
 
 The intended daily flow is **open Home PC → tap Connect → approve Face ID or Touch ID**. If you prefer, leave password saving off and enter the RustDesk password each time. A locked Windows session can still ask you to sign in. The PC must be powered on, awake and online. No browser has to stay open on the PC.
 

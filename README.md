@@ -2,9 +2,9 @@
 
 [Windows and iPhone setup](HOMEPC.md) · [Build steps, verification and changes](BUILD-HOMEPC.md)
 
-Home PC connects an iPhone to one Windows PC through Tailscale. On Windows 11 on Arm, use **HomePC-Windows-ARM64.zip**. For Intel or AMD PCs, use **HomePC-Windows-x64.zip**. The [Windows companion](windows-app/README.md) checks the PC and shows a pairing code. After a successful login you can reconnect with Face ID or Touch ID. The official Windows RustDesk service handles the desktop. The first Xcode build, signing and live device checks are pending.
+Home PC connects an iPhone to one Windows PC through Tailscale. On Windows 11 on Arm, use **HomePC-Windows-ARM64.zip**. For Intel or AMD PCs, use **HomePC-Windows-x64.zip**. The [Windows companion](windows-app/README.md) checks the PC and shows a pairing code. After a successful login you can reconnect with Face ID or Touch ID. The official Windows RustDesk service handles the desktop. The Windows app and iPhone builds are unsigned. Test with a disposable password on your own devices before relying on remote access.
 
-[Run or view the Windows and iPhone build](https://github.com/N3moStudio/HomePC/actions/workflows/homepc-ios.yml) · [View the workflow](.github/workflows/homepc-ios.yml)
+[Run or view the Windows and iPhone build](https://github.com/N3moStudio/HomePC/actions/workflows/homepc-ios.yml) · [Test pairing on iPhone Simulator](https://github.com/N3moStudio/HomePC/actions/workflows/ios-simulator.yml)
 
 **This is a public development project.** Build logs and unsigned artifacts use a fictional PC. Keep passwords, pairing codes, device identifiers, signing keys and provisioning profiles off GitHub. Sign the iPhone app locally.
 

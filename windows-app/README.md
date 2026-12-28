@@ -1,0 +1,25 @@
+# Home PC for Windows
+
+Run **HomePC-Windows.exe** on your own Windows 10 or 11 x64 computer. This is an unsigned development build. Check the package checksum and source before running it. Keep normal Windows protection enabled.
+
+1. Open **Setup guide** in the app. The two download buttons open the official [Tailscale](https://tailscale.com/download/windows) and [RustDesk](https://rustdesk.com/download) websites when clicked. Install each and follow [the setup guide](../HOMEPC.md) at the PC.
+2. Review security settings. Restrict TCP 8443 to the iPhone in Tailscale. Block external TCP 21118 in Windows Firewall and whitelist only 127.0.0.1 in RustDesk before enabling Direct IP. This can affect other RustDesk clients. Choose a neutral device name before [issuing a certificate](https://tailscale.com/docs/how-to/set-up-https-certificates), which publishes that name in certificate logs.
+3. Select **Refresh**. Once Tailscale and the RustDesk listener are detected, **Copy Serve command** becomes available if the [private forwarding rule](https://tailscale.com/docs/reference/tailscale-cli/serve) is missing. Review the confirmation and run the command yourself in PowerShell. Leave an existing different rule alone.
+4. Select **Refresh** again. Tap **Scan pairing code** in Home PC on iPhone, scan the code and compare the displayed PC name with the name on this computer. Enter the RustDesk password on your phone. Close the pairing window whenever you like. Tailscale and the official RustDesk service handle remote sessions.
+
+The companion reads Tailscale's standard Windows installation under Program Files and the local Windows listener table. It checks for the process name rustdesk.exe on 21118, a compatible private Serve rule and an online PC with a valid Tailscale name. It refuses public Funnel on 8443 and checks for other Funnel ports directly forwarding to the same local RustDesk listener. Review all routes yourself, including indirect proxies. It cannot confirm the identity of the executable, the firewall, the whitelist, the password, the certificate or network grants. Verify those before pairing. It stores no login and applies no system changes. The QR code contains only a version marker and the DNS name.
+
+## Build and test
+
+Use the Go toolchain version specified in go.mod. In this directory on Windows run
+
+```powershell
+go mod verify
+go vet ./...
+go test -v ./...
+go build -trimpath -buildvcs=false -ldflags "-s -w -H=windowsgui" -o HomePC-Windows.exe .
+```
+
+On Linux and macOS, `go test ./...` runs the portable configuration and QR tests. Set `HOMEPC_QR_OUT` to an absolute filename to export the simulated Windows pairing code for the Flutter interoperability check. Cross-compile with `CGO_ENABLED=0 GOOS=windows GOARCH=amd64` before the build command. The Windows tests also exercise the native GUI and TCP listener metadata, with sample pairing credentials omitted entirely. Live phone connectivity is a separate device test.
+
+Include THIRD-PARTY.txt with distributions. No RustDesk desktop source code is modified by this companion.

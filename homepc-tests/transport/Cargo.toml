@@ -1,0 +1,17 @@
+[package]
+name = "homepc-transport-check"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+tokio = {version = "=1.44.2",features=["full"]}
+tokio-native-tls = "=0.3.1"
+native-tls = "=0.2.12"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+hbb_common = { path = "../../libs/hbb_common" }
+
+# Keep the shared library on the same pinned transport as the iPhone app.
+[patch.crates-io]
+tungstenite = { git = "https://github.com/rustdesk-org/tungstenite-rs", rev = "efce47e5364f00a63302cf07ab1fb13ded478914" }
+
+[workspace]

@@ -1,0 +1,226 @@
+name: Home PC Windows and iPhone
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_iphone:
+        description: Build the unsigned iPhone app and run iOS Simulator tests on macOS
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homepc-device-build
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: windows-app/go.mod
+          cache: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Test Windows setup and launch the pairing window
+        working-directory: windows-app
+        shell: pwsh
+        run: |
+          $env:HOMEPC_QR_OUT = "$env:RUNNER_TEMP/app-qr.png"
+          go mod verify
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go test -count=1 -timeout 90s -v ./...
+
+      - name: Compare the native app and PowerShell codes
+        shell: pwsh
+        run: |
+          npm ci --prefix windows-setup/test --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./windows-setup/test-pairing.ps1 -AppQrPath "$env:RUNNER_TEMP/app-qr.png" -OutputPath "$env:RUNNER_TEMP/pairing.txt"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: pairing-fixture
+          path: ${{ runner.temp }}/pairing.txt
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Build the x64 Windows companion
+        shell: pwsh
+        working-directory: windows-app
+        run: |
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP/HomePC-Windows"
+          go build -trimpath -buildvcs=false -ldflags "-s -w -H=windowsgui" -o "$out/HomePC-Windows.exe" .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item THIRD-PARTY.txt, ../HOMEPC.md, ../BUILD-HOMEPC.md -Destination $out
+          (Get-Content -Raw README.md).Replace('../HOMEPC.md','HOMEPC.md') | Set-Content "$out/README.md" -Encoding utf8
+          Copy-Item ../windows-setup/Pair-HomePC.ps1, ../windows-setup/qrcode.js, ../windows-setup/LICENSE-qrcode.txt -Destination $out
+          $hash = (Get-FileHash "$out/HomePC-Windows.exe" -Algorithm SHA256).Hash
+          "$hash  HomePC-Windows.exe" | Set-Content "$out/HomePC-Windows.exe.sha256" -Encoding ascii
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: HomePC-Windows
+          path: ${{ runner.temp }}/HomePC-Windows/
+          if-no-files-found: error
+          retention-days: 3
+
+  checks:
+    if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: pairing-fixture
+          path: ${{ runner.temp }}
+
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: "1.85.1"
+          targets: aarch64-apple-ios
+
+      - name: Test the TLS stream and check the iPhone target
+        env:
+          HOMEPC_PAIRING_FILE: ${{ runner.temp }}/pairing.txt
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+        run: bash homepc-tests/transport/check.sh
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: "3.24.5"
+          cache: false
+
+      - name: Verify Windows pairing in the Flutter client
+        working-directory: flutter
+        env:
+          HOMEPC_PAIRING_FILE: ${{ runner.temp }}/pairing.txt
+        run: |
+          flutter pub get --enforce-lockfile
+          dart analyze lib/common/widgets/gestures.dart lib/mobile/home_pc test/home_pc_test.dart test/home_pc_touch_test.dart
+          flutter test --no-pub test/home_pc_test.dart test/home_pc_touch_test.dart -r expanded
+
+  bridge:
+    if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' && inputs.include_iphone
+    uses: ./.github/workflows/bridge.yml
+
+  iphone:
+    needs: [checks, bridge]
+    if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' && inputs.include_iphone
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: "true"
+      VCPKG_BINARY_SOURCES: clear
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: "3.24.5"
+          cache: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: pairing-fixture
+          path: ${{ runner.temp }}
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: bridge-artifact
+          path: ./
+
+      - name: Check the generated interfaces before compiling native libraries
+        run: |
+          set -euo pipefail
+          for file in src/bridge_generated{,.io}.rs flutter/lib/generated_bridge{,.freezed}.dart flutter/ios/Runner/bridge_generated.h; do
+            test -s "$file" || { echo "Missing $file"; exit 1; }
+          done
+
+      - name: Prepare Flutter and check the Home PC controls
+        working-directory: flutter
+        run: |
+          set -euo pipefail
+          git -C "$(dirname "$(dirname "$(command -v flutter)")")" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          flutter pub get --enforce-lockfile
+          dart analyze lib/main.dart lib/models/native_model.dart lib/common/widgets/{dialog,gestures,remote_input,toolbar}.dart lib/mobile/widgets/gesture_help.dart lib/mobile/pages/remote_page.dart lib/mobile/home_pc test/home_pc_test.dart test/home_pc_touch_test.dart
+          HOMEPC_PAIRING_FILE="$RUNNER_TEMP/pairing.txt" flutter test --no-pub test/home_pc_test.dart test/home_pc_touch_test.dart
+
+      - name: Install assembler tools
+        run: brew install nasm yasm
+
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgGitCommitId: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          doNotCache: true
+
+      - name: Build iPhone libraries
+        run: '"$VCPKG_ROOT/vcpkg" install --triplet arm64-ios --x-install-root="$VCPKG_ROOT/installed"'
+
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: "1.75"
+          targets: aarch64-apple-ios
+          components: rustfmt
+
+      - name: Compile RustDesk for the device
+        run: |
+          cargo build --locked --features flutter,hwcodec --release --target aarch64-apple-ios --lib
+          test -s target/aarch64-apple-ios/release/liblibrustdesk.a
+
+      - name: Compile and package the unsigned app
+        working-directory: flutter
+        run: |
+          set -euo pipefail
+          flutter build ios --release --no-pub --no-codesign
+          app=build/ios/iphoneos/Runner.app
+          test -x "$app/Runner"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = app.homepc.personalclient
+          mkdir -p "$RUNNER_TEMP/device/Payload"
+          ditto "$app" "$RUNNER_TEMP/device/Payload/Runner.app"
+          cd "$RUNNER_TEMP/device"
+          ditto -c -k --keepParent Payload HomePC-unsigned.ipa
+          unzip -tq HomePC-unsigned.ipa
+          shasum -a 256 HomePC-unsigned.ipa > HomePC-unsigned.ipa.sha256
+
+      - name: Save the unsigned iPhone test package
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: HomePC-unsigned
+          path: |
+            ${{ runner.temp }}/device/HomePC-unsigned.ipa
+            ${{ runner.temp }}/device/HomePC-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Exercise pairing and forgetting on an iPhone simulator
+        timeout-minutes: 15
+        run: bash homepc-tests/iphone/simulator.sh "$RUNNER_TEMP/pairing.txt"

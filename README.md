@@ -4,6 +4,8 @@
 
 Home PC connects an iPhone to a Windows PC through Tailscale. Pair once using the QR code on your PC. On later connections, tap Connect and approve Face ID or Touch ID if you enabled password saving.
 
+[Download the two-page ARM64 setup guide](docs/homepc/HomePC-ARM64-Setup.pdf) for a QR link to the unsigned iPhone app. Use the camera on your phone to download it. Home PC on Windows will show a separate code for pairing.
+
 1. Choose **Windows ARM64** for Windows 11 on Arm or **Windows x64** for Intel and AMD PCs. The [Windows companion](windows-app/README.md) checks your configuration and displays the pairing code. The official RustDesk Windows service handles the desktop.
 2. Sign the **iPhone IPA** locally for iOS 15 or later. The same app connects to either Windows version.
 3. Follow [the setup guide](HOMEPC.md) and test with a disposable password before relying on remote access.

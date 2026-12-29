@@ -33,6 +33,22 @@ The iPhone build generates the native bridge from this checkout using the pinned
 
 The Windows checks exercise the native window and the changes to the setup flow, including installer architecture and a simulated Serve command. The command test rejects a changed PC name, conflicting rules and unavailable listeners. It never configures the runner for remote access. The iPhone tests include the Windows QR payload, route filtering, bounded retries, drag cancellation, pointer gain, pinch and scroll classification, status refresh, view-only mode, lens drawing and toolbar interaction. A real iPhone is required to evaluate touch feel, haptics, biometric unlocking, camera use and Wi-Fi to cellular handoff.
 
+### Build 74 results
+
+The released packages use [revision 1471fe2](https://github.com/N3moStudio/HomePC/commit/1471fe201c4fd4f71dc34342500f6027ebd3793c). The guide and screenshots on this page were updated separately. Use [the current quick start](docs/homepc/HomePC-ARM64-Setup.pdf).
+
+| GitHub job | What passed |
+| --- | --- |
+| [Windows 11 ARM64](https://github.com/N3moStudio/HomePC/actions/runs/52422023939/job/162160094824) and [Windows x64](https://github.com/N3moStudio/HomePC/actions/runs/52422023939/job/162160094454) | Seven Windows tests per architecture, 15 configuration rejections per architecture and identical decoded pairing payloads. Independent local builds reproduced both executables byte for byte. |
+| [Connection and Home PC checks](https://github.com/N3moStudio/HomePC/actions/runs/52422023939/job/162160685286) | Five transport tests, an arm64 iPhone target check and 19 Home PC Flutter tests. |
+| [iPhone 17 Pro simulator](https://github.com/N3moStudio/HomePC/actions/runs/52422023939/job/162160685503) | Used the Windows ARM64 fixture for manual pairing, read and removed the name through the native iOS storage channel and checked the floating controls. |
+| [Full Flutter suite and Windows rendering](https://github.com/N3moStudio/HomePC/actions/runs/52422997188) | 222 Flutter tests passed and one web-only test was skipped. The painted ARM64 QR panel matched the PowerShell output. |
+| [Unsigned IPA](https://github.com/N3moStudio/HomePC/actions/runs/52422023939) | The build checked out the same source and used the original generated bindings and pairing sample. The IPA, app identifier, build number, arm64 device binaries and SHA-256 were verified. |
+
+[A separate Linux job](https://github.com/N3moStudio/HomePC/actions/runs/52434673715) downloaded the public release without credentials, verified the published hashes and both Windows executable types, and checked all three arm64 iPhone binaries using LLVM. An earlier Intel Mac build compiled successfully but stopped before upload because its temporary architecture check had the arguments in the wrong order. The published IPA comes from the successful main workflow.
+
+Release packages and checksums are on the [build 74 download page](https://github.com/N3moStudio/HomePC/releases/tag/homepc-1.5.5-test.2). The sample tests do not establish on-device latency or biometric performance.
+
 ## Historical GitHub checks for build 73
 
 The [Windows ARM64 and x64 run](https://github.com/N3moStudio/HomePC/actions/runs/52227877103) used [revision a14cf45](https://github.com/N3moStudio/HomePC/commit/a14cf45d995b5c6bcc64a0643945e31b3c4276fd). The iPhone client is unchanged across these runs. The original [Windows and iPhone workflow](https://github.com/N3moStudio/HomePC/actions/runs/52217262670) used [source 24ad124](https://github.com/N3moStudio/HomePC/commit/24ad12475284ad03e21e7696c55f221704a689e6). The [standalone simulator workflow](https://github.com/N3moStudio/HomePC/actions/runs/52218951285) used [revision 725877f](https://github.com/N3moStudio/HomePC/commit/725877f8fc8745cdb59a727485fd8f28fd14ab6b), which changed only the workflow and its documentation.
@@ -56,7 +72,7 @@ Only the tests use the fictional host. Real pairing requires the name of your PC
 ## Historical local verification for build 73
 
 - Compared the two iPhone builds. All 189 file paths, executable permissions and property lists matched. The 21 native binaries had the same architecture, target platform and linked dependencies. The contents of 187 files matched byte for byte. The compiled Runner and App framework differed. The release keeps the first IPA with SHA-256 `31b0499bcdf71c3ca59eae4b6b2e9ade564d6e63aac96c77a8aad513dfe6125d`.
-- Decoded the download QR in the [ARM64 setup guide](docs/homepc/HomePC-ARM64-Setup.pdf) at two resolutions. It points to the public IPA download. The private pairing code is generated separately on Windows. Downloaded the five public release files and verified their SHA-256 hashes.
+- Decoded the download QR in the original build 73 guide at two resolutions. It points to the public IPA download. The private pairing code is generated separately on Windows. Downloaded the five public release files and verified their SHA-256 hashes.
 - Cross-compiled the x64 Windows GUI and ran the Windows test executable under Wine 10. Its five top-level tests passed, including opening the window, displaying sample pairing data and reading listener metadata. This is compatibility testing on Linux. A physical Windows session still needs verification.
 - Tested the PowerShell helper with simulated Windows and Tailscale results. It rejected 15 bad configurations, including a second public port forwarding to the same local listener. Independently decoded the native and PowerShell QR images. The identical synthetic payload was passed to Flutter. An independent decoder also read the QR pixels from a screenshot of the Windows pairing window under Wine using sample data.
 - Eleven Flutter tests passed with the decoded Windows fixture, mocked credentials and simulated remote callbacks. Tests cover name validation, scan/manual input, gesture handling, conditional saving, a failed profile read, a double tap, cancelled or late biometric approval, rejection, retry and Forget. Separate layout checks covered four screen sizes in portrait or landscape, three text scales and both pairing states. None of these invoked real biometrics or a camera.

@@ -4,7 +4,7 @@
 
 Home PC connects an iPhone to a Windows PC through Tailscale. Pair once using the QR code on your PC. On later connections, tap Connect and approve Face ID or Touch ID if you enabled password saving.
 
-**Build 74** follows the system appearance. The saved PC screen checks the private link. During a session you can drag or fold the toolbar, switch between touch and trackpad, and tap the lens to aim at small targets. See the [setup and gesture guide](HOMEPC.md).
+**Build 74** follows the system appearance. The saved PC screen checks the private link. During a session you can drag or fold the toolbar, switch between touch and trackpad, and tap the lens to aim at small targets. Download the [two-page quick start and touch guide](docs/homepc/HomePC-ARM64-Setup.pdf) or read the [full setup steps](HOMEPC.md).
 
 1. Choose **Windows ARM64** for Windows 11 on Arm or **Windows x64** for Intel and AMD PCs. The [Windows companion](windows-app/README.md) checks your configuration and displays the pairing code. The official RustDesk Windows service handles the desktop.
 2. Sign the **iPhone IPA** locally for iOS 15 or later. The same app connects to either Windows version.
@@ -16,7 +16,9 @@ Home PC connects an iPhone to a Windows PC through Tailscale. Pair once using th
 
 <img src="docs/homepc/iphone.png" width="580" alt="The Home PC pairing and saved computer screens">
 
-The iPhone preview uses Flutter with a fictional PC, a simulated online state and substitute test fonts. See the Windows [first run](docs/homepc/windows-setup.png) and [example pairing window](docs/homepc/windows-pairing.png) captured under Wine.
+<img src="docs/homepc/precision.png" width="580" alt="The floating toolbar and precision lens over a sample checklist">
+
+The toolbar and lens render over a sample document. The iPhone preview uses Flutter with a fictional PC, a simulated online state and substitute test fonts. See the Windows [first run](docs/homepc/windows-setup.png) and [example pairing window](docs/homepc/windows-pairing.png) captured under Wine.
 
 ## Upstream RustDesk 1.5.5
 

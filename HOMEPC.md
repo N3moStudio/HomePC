@@ -1,12 +1,14 @@
 # Home PC for Windows and iPhone
 
-**[Windows ARM64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-Windows-ARM64.zip) · [iPhone IPA](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-unsigned.ipa) · [Windows x64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-Windows-x64.zip)** · [Checksums](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/SHA256SUMS.txt)
+**[Windows ARM64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.2/HomePC-Windows-ARM64.zip) · [iPhone IPA](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.2/HomePC-unsigned.ipa) · [Windows x64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.2/HomePC-Windows-x64.zip)** · [Checksums](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.2/SHA256SUMS.txt)
 
-**Windows is ready for a local setup check.** On Windows 11 on Arm, extract **HomePC-Windows-ARM64.zip** and open **HomePC-Windows.exe**. Use **HomePC-Windows-x64.zip** for Intel or AMD 64-bit PCs on Windows 10 or 11. The development executable is unsigned. Check its SHA-256 against the included checksum and keep Windows security protections on. Select **Setup guide** for instructions or **Refresh** after each change. The companion checks local settings, displays a code and can be closed after pairing. The official RustDesk service handles all remote input and screen sharing.
+**Windows setup** On Windows 11 on Arm, extract **HomePC-Windows-ARM64.zip** and open **HomePC-Windows.exe**. Use **HomePC-Windows-x64.zip** for Intel or AMD 64-bit PCs on Windows 10 or 11. The development executable is unsigned. Check its SHA-256 against the included checksum and keep Windows security protections on. Select **Setup guide** for instructions. The app refreshes on return and every 12 seconds while setup is incomplete and the window is active. You can also choose **Refresh**. The companion checks local settings, displays a code and can be closed after pairing. The official RustDesk service handles all remote input and screen sharing.
 
-**The [iPhone IPA](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-unsigned.ipa) is ready to sign.** The notes inside the original Windows ZIPs predate the iPhone build. Use this guide for the current steps. Home PC is based on [RustDesk 1.5.5](https://github.com/rustdesk/rustdesk/releases/tag/1.5.5). Use Home PC on the phone because the official RustDesk mobile app cannot read this pairing code.
+**The [iPhone IPA](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.2/HomePC-unsigned.ipa) is ready to sign.** Build 74 keeps the same bundle ID. Use the same signing identity for updates when possible. A changed identity may require pairing again. Home PC is based on [RustDesk 1.5.5](https://github.com/rustdesk/rustdesk/releases/tag/1.5.5). Use Home PC on the phone because the official RustDesk mobile app cannot read this pairing code.
 
 The intended daily flow is **open Home PC → tap Connect → approve Face ID or Touch ID**. If you prefer, leave password saving off and enter the RustDesk password each time. A locked Windows session can still ask you to sign in. The PC must be powered on, awake and online. No browser has to stay open on the PC.
+
+**Already paired?** If your private link already works, install the signed update, open the Windows companion and check the three green ticks. Leave your existing Serve rule in place. Test on Wi-Fi and cellular before travelling.
 
 ## Pick the right downloads
 
@@ -15,7 +17,7 @@ The intended daily flow is **open Home PC → tap Connect → approve Face ID or
 | **Windows 11 on Arm** | **ARM64** | [ARM64 MSI](https://pkgs.tailscale.com/stable/#windows) | [AArch64 (ARM64)](https://github.com/rustdesk/rustdesk/releases/tag/1.5.5) |
 | Intel or AMD, 64-bit | x64 | [AMD64 MSI](https://pkgs.tailscale.com/stable/#windows) | [x86_64](https://github.com/rustdesk/rustdesk/releases/tag/1.5.5) |
 
-The same iPhone build works with both. You can check the PC under **Settings → System → About → System type**.
+The Windows companion opens the matching official MSI links when you select **Get Tailscale** or **Get RustDesk**. Review the installer publisher before running each file. The same iPhone build works with both. You can check the PC under **Settings → System → About → System type**.
 
 ## Install the iPhone app first
 
@@ -32,9 +34,11 @@ The same iPhone build works with both. You can check the PC under **Settings →
    - Check existing grants and ACLs for broader access to this port. Adding a narrow grant leaves those permissions in place. Preserve other services when narrowing the rules.
    - Never enable Funnel for this connection. Check for public forwarding from other ports to the same RustDesk listener too.
 5. At the PC, install the [official RustDesk Windows host](https://rustdesk.com/download) as a service. In Security, set a unique permanent RustDesk password and allow password authentication for unattended access. Keep the session indicator visible. Disable any unused file transfer, clipboard, tunneling and remote settings permissions. Use a disposable test password initially.
-6. Before enabling Direct IP, open **Windows Defender Firewall with Advanced Security**. Choose **Inbound Rules → New Rule → Port → TCP**. Set **Specific local ports** to `21118`, select **Block the connection**, check all three profiles and name the rule **Home PC block external RustDesk**. See [Microsoft’s firewall instructions](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure).
+6. Before enabling Direct IP, block inbound TCP 21118 on all Windows firewall profiles. If a block rule already exists, verify it. Otherwise, after Tailscale connects and before RustDesk starts listening, select **Copy firewall rule** in Home PC. Review and run it once in administrator PowerShell. This affects all services on that port. To make the same rule by hand, open **Windows Defender Firewall with Advanced Security**. Choose **Inbound Rules → New Rule → Port → TCP**. Set **Specific local ports** to `21118`, select **Block the connection**, check all three profiles and name the rule **Home PC block external RustDesk**. See [Microsoft’s firewall instructions](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure).
 7. In RustDesk Security, set IP whitelisting to **127.0.0.1** only. This can prevent your other RustDesk clients from connecting. Make the change while physically at the PC. After verifying the firewall and access controls, enable Direct IP access on **21118**. Tailscale Serve makes the final connection locally, so the host sees the loopback address. The phone connects to **8443**.
-8. Open PowerShell on Windows and run `tailscale serve status`. If port 8443 already belongs to another service, leave it alone. Otherwise run the following [private Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) commands. Follow Tailscale's approval link if prompted.
+8. Return to Home PC and select **Enable private link**. Review the PC name, permissions and command. Choosing **Yes** checks the PC again and asks [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) to keep forwarding private connections to the local RustDesk service. If the code already appears, this step is complete.
+
+If Tailscale needs browser approval or you prefer manual setup, run `tailscale serve status` in PowerShell. Leave an existing service on 8443 alone. If the port is free and the checks above are complete, run the following and follow any Tailscale approval link.
 
 ```powershell
 tailscale serve --bg --tls-terminated-tcp=8443 tcp://127.0.0.1:21118
@@ -43,7 +47,7 @@ tailscale serve status
 
 ## Pair once
 
-- **On Windows, click Refresh** in Home PC. When all three checks pass, tap **Scan pairing code** on the iPhone. The code includes a version marker and this PC’s name. It never includes a password. Only scan your own computer’s code.
+- **On Windows**, wait for Home PC to finish its checks or choose **Refresh**. When all three checks pass, tap **Scan pairing code** on the iPhone. The code includes a version marker and this PC’s name. It never includes a password. Only scan your own computer’s code.
 - **Or type the name** shown by Serve, such as `atlas.tail123.ts.net`. Omit prefixes, trailing dots and port numbers. As you type, **Scan pairing code** becomes **Connect**.
 - **PowerShell fallback** for PCs without the companion app. Extract the Windows setup folder, open PowerShell there and run `.\Pair-HomePC.ps1`. If scripts are restricted, use the name above. No policy change is needed. The script reads Tailscale status and the listener's process name, then writes a temporary HTML file and opens it locally. It changes no settings. Its offline QR code contains only a version marker and the full DNS name. The local file can be deleted after pairing. It cannot verify the firewall, password, whitelist or grants.
 - On iPhone, compare the name with the PC, then tap **Connect**. Use only your own trusted PC. QR scanning never starts a session automatically.
@@ -51,10 +55,20 @@ tailscale serve status
 
 ## Use and test
 
+The online status checks the saved name's TLS endpoint on port 8443 without a password. It cannot confirm that RustDesk or Windows will accept a login. Tap the status to check again. The screen checks every 45 seconds when online and every 15 seconds otherwise while visible in the foreground.
+
+During a session the app retries brief connection failures up to seven times, waiting 1, 2, 4, 6, 8, 8 and 8 seconds between attempts. Network and connection timeouts can add to this. A rejected login or an unverified certificate requires your attention. Leaving the app ends the session, including pending retries.
+
 | On the iPhone | Intended result |
 | --- | --- |
-| Slide one finger in trackpad mode, then tap | Move the pointer, then left-click |
-| Tap with two fingers | Right-click |
+| Slide one finger in trackpad mode, then tap | Move slowly for precision or swipe faster to cross the screen. Tap to left-click |
+| Tap the magnifying glass | See the area around the pointer, with trackpad motion at 30% speed. Tap again to exit |
+| Double-tap, hold the second tap and move | Drag in trackpad mode. Lift to release |
+| Tap the mouse or finger icon | Switch between trackpad and direct touch |
+| Drag the dotted handle or tap it | Move the floating toolbar or collapse and reopen it |
+| Tap the three dots | Open gestures, virtual mouse, display, chat or Windows actions |
+| Tap the power icon | Request disconnection |
+| Tap with two fingers in trackpad mode or press and hold | Right-click |
 | Swipe up or down with two fingers | Scroll Windows |
 | Pinch or spread | Zoom the desktop locally |
 | Start a two-finger swipe sideways | Pan the zoomed view |

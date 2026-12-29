@@ -1,22 +1,22 @@
 # Home PC for iPhone
 
-**[Windows ARM64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-Windows-ARM64.zip) · [iPhone IPA](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-unsigned.ipa) · [Windows x64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/HomePC-Windows-x64.zip)** · [Checksums](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.1/SHA256SUMS.txt)
+**[Windows ARM64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.2/HomePC-Windows-ARM64.zip) · [iPhone IPA](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.2/HomePC-unsigned.ipa) · [Windows x64](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.2/HomePC-Windows-x64.zip)** · [Checksums](https://github.com/N3moStudio/HomePC/releases/download/homepc-1.5.5-test.2/SHA256SUMS.txt)
 
 Home PC connects an iPhone to a Windows PC through Tailscale. Pair once using the QR code on your PC. On later connections, tap Connect and approve Face ID or Touch ID if you enabled password saving.
 
-[Download the two-page ARM64 setup guide](docs/homepc/HomePC-ARM64-Setup.pdf) for a QR link to the unsigned iPhone app. Use the camera on your phone to download it. Home PC on Windows will show a separate code for pairing.
+**Build 74** follows the system appearance. The saved PC screen checks the private link. During a session you can drag or fold the toolbar, switch between touch and trackpad, and tap the lens to aim at small targets. See the [setup and gesture guide](HOMEPC.md).
 
 1. Choose **Windows ARM64** for Windows 11 on Arm or **Windows x64** for Intel and AMD PCs. The [Windows companion](windows-app/README.md) checks your configuration and displays the pairing code. The official RustDesk Windows service handles the desktop.
 2. Sign the **iPhone IPA** locally for iOS 15 or later. The same app connects to either Windows version.
 3. Follow [the setup guide](HOMEPC.md) and test with a disposable password before relying on remote access.
 
-[Test build and limitations](https://github.com/N3moStudio/HomePC/releases/tag/homepc-1.5.5-test.1) · [Build and verification record](BUILD-HOMEPC.md) · [Run builds](https://github.com/N3moStudio/HomePC/actions/workflows/homepc-ios.yml) · [Run simulator test](https://github.com/N3moStudio/HomePC/actions/workflows/ios-simulator.yml)
+[Test build and limitations](https://github.com/N3moStudio/HomePC/releases/tag/homepc-1.5.5-test.2) · [Build and verification record](BUILD-HOMEPC.md) · [Run builds](https://github.com/N3moStudio/HomePC/actions/workflows/homepc-ios.yml) · [Run simulator test](https://github.com/N3moStudio/HomePC/actions/workflows/ios-simulator.yml)
 
 **This is a public development project.** Both apps are unsigned. Automated checks use a fictional PC. Keep passwords, pairing codes, device identifiers, signing keys and provisioning profiles off GitHub. Sign the iPhone app locally.
 
 <img src="docs/homepc/iphone.png" width="580" alt="The Home PC pairing and saved computer screens">
 
-The iPhone preview is a Flutter widget render with a sample PC. See the Windows [first run](docs/homepc/windows-setup.png) and [example pairing window](docs/homepc/windows-pairing.png) captured under Wine.
+The iPhone preview uses Flutter with a fictional PC, a simulated online state and substitute test fonts. See the Windows [first run](docs/homepc/windows-setup.png) and [example pairing window](docs/homepc/windows-pairing.png) captured under Wine.
 
 ## Upstream RustDesk 1.5.5
 

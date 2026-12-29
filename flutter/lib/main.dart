@@ -26,6 +26,7 @@ import 'package:window_manager/window_manager.dart';
 import 'common.dart';
 import 'consts.dart';
 import 'mobile/home_pc/home.dart';
+import 'mobile/home_pc/link.dart';
 import 'mobile/pages/home_page.dart';
 import 'mobile/pages/remote_page.dart' as personal;
 import 'mobile/pages/server_page.dart';
@@ -525,6 +526,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
                   : isIOS
                       ? HomePcPage(
                           launch: _launchHomePC,
+                          probe: checkPcLink,
                           removePeer: (id) => bind.mainRemovePeer(id: id),
                         )
                       : HomePage(),

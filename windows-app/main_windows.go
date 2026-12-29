@@ -11,13 +11,14 @@ import (
 
 const (
 	clientW     = 812
-	clientH     = 516
+	clientH     = 536
 	done        = win.WM_APP + 1
 	refreshID   = 10
 	guideID     = 11
 	tailscaleID = 12
 	rustDeskID  = 13
 	copyID      = 14
+	nextID      = 15
 )
 
 const guide = `1. Install Tailscale on both devices. Sign in to the same network. Enable Run unattended on Windows and VPN On Demand on iPhone.
@@ -26,16 +27,18 @@ const guide = `1. Install Tailscale on both devices. Sign in to the same network
 
 3. At this PC, install RustDesk as a service and set a unique permanent RustDesk password. Set its IP whitelist to 127.0.0.1 only. This may prevent other RustDesk clients from connecting. Block external TCP 21118 in Windows Firewall, then turn on Direct IP access at 21118.
 
-4. Refresh. If the Serve command is available, copy it, review it and run it in PowerShell. Never use public Funnel. Refresh again, scan and verify the PC name on your iPhone.
+4. Choose Enable private link and review the command. Never use public Funnel. Scan the code in Home PC on iPhone, check the name and tap Connect.
 
 This app checks local settings only. Verify the firewall, Tailscale access policy and RustDesk password yourself. Keep Windows awake. Close this app after pairing.`
 
 type window struct {
-	hwnd    win.HWND
-	font    win.HFONT
-	loading bool
-	state   result
-	updates chan result
+	hwnd                          win.HWND
+	font                          win.HFONT
+	colors                        palette
+	watch, prompting, configuring bool
+	loading                       bool
+	state                         result
+	updates                       chan result
 }
 
 func wide(s string) *uint16 { return syscall.StringToUTF16Ptr(s) }
@@ -66,20 +69,22 @@ func (w *window) create() bool {
 	if w.hwnd == 0 {
 		return false
 	}
-	w.font = font(15, 500)
+	w.font = font(16, 500)
+	w.colors = systemPalette()
 	w.updates = make(chan result, 1)
 	for _, b := range []struct {
 		id          win.HMENU
 		text        string
 		x, y, width int32
 	}{
-		{refreshID, "&Refresh", 672, 18, 116},
-		{guideID, "Setup &guide", 540, 18, 120},
-		{tailscaleID, "Get &Tailscale", 24, 456, 175},
-		{rustDeskID, "Get Rust&Desk", 211, 456, 177},
-		{copyID, "&Copy Serve command", 410, 456, 378},
+		{refreshID, "&Refresh", 676, 20, 108},
+		{guideID, "Setup &guide", 540, 20, 124},
+		{tailscaleID, "Get &Tailscale", 28, 464, 164},
+		{rustDeskID, "Get Rust&Desk", 204, 464, 172},
+		{copyID, "Enable private &link", 419, 442, 339},
+		{nextID, "Open Tailscale", 419, 442, 339},
 	} {
-		h := win.CreateWindowEx(0, wide("BUTTON"), wide(b.text), win.WS_CHILD|win.WS_TABSTOP|win.WS_VISIBLE|win.BS_PUSHBUTTON, b.x, b.y, b.width, 36, w.hwnd, b.id, instance, nil)
+		h := win.CreateWindowEx(0, wide("BUTTON"), wide(b.text), win.WS_CHILD|win.WS_TABSTOP|win.WS_VISIBLE|win.BS_OWNERDRAW, b.x, b.y, b.width, 42, w.hwnd, b.id, instance, nil)
 		if h == 0 {
 			return false
 		}
@@ -93,7 +98,6 @@ func (w *window) refresh() {
 		return
 	}
 	w.loading = true
-	w.state = result{}
 	w.update()
 	go func() {
 		w.updates <- diagnose()
@@ -103,14 +107,50 @@ func (w *window) refresh() {
 
 func (w *window) update() {
 	win.EnableWindow(win.GetDlgItem(w.hwnd, refreshID), !w.loading)
-	button := win.GetDlgItem(w.hwnd, copyID)
-	label := "&Copy Serve command"
+	ready := w.state.CanConfigure || w.state.QR != nil
+	action := "&Enable private link"
 	if w.state.QR != nil {
-		label = "&Copy PC name"
+		action = "&Copy PC name"
 	}
-	win.SendMessage(button, win.WM_SETTEXT, 0, uintptr(unsafe.Pointer(wide(label))))
-	win.EnableWindow(button, !w.loading && (w.state.CanConfigure || w.state.QR != nil))
+	if w.configuring {
+		action = "Checking private link..."
+	}
+	next := "Review &setup"
+	switch {
+	case !w.state.Tailscale.OK:
+		next = "Open Tailscale &settings"
+	case !w.state.RustDesk.OK:
+		next = "Copy &firewall rule"
+	}
+	for id, label := range map[int]string{copyID: action, nextID: next} {
+		h := win.GetDlgItem(w.hwnd, int32(id))
+		visible := (id == copyID) == ready
+		win.SendMessage(h, win.WM_SETTEXT, 0, uintptr(unsafe.Pointer(wide(label))))
+		win.EnableWindow(h, visible && !w.loading)
+		if visible {
+			win.ShowWindow(h, win.SW_SHOWNA)
+		} else {
+			win.ShowWindow(h, win.SW_HIDE)
+		}
+	}
 	win.InvalidateRect(w.hwnd, nil, false)
+}
+
+func (w *window) next() {
+	if w.loading {
+		return
+	}
+	switch {
+	case !w.state.Tailscale.OK:
+		w.open("https://login.tailscale.com/admin/dns")
+	case !w.state.RustDesk.OK:
+		message := "Block inbound TCP 21118 on all firewall profiles before turning on Direct IP. This affects any service on that port. Skip this step if you already have a block rule.\n\n" + firewallRule + "\n\nCopy the rule for you to review and run in an administrator PowerShell window?"
+		if win.MessageBox(w.hwnd, wide(message), wide("Protect the RustDesk port"), win.MB_YESNO|win.MB_DEFBUTTON2) == win.IDYES {
+			w.copy(firewallRule, nextID)
+		}
+	default:
+		w.open("https://github.com/N3moStudio/HomePC/blob/main/HOMEPC.md")
+	}
 }
 
 func (w *window) open(url string) {
@@ -119,24 +159,37 @@ func (w *window) open(url string) {
 	}
 }
 
-func (w *window) copy() {
-	var content string
-	if w.state.QR != nil {
-		content = w.state.Name
-	} else if w.state.CanConfigure {
-		message := "Before you continue, confirm that TCP 8443 is limited to your iPhone, external TCP 21118 is blocked and RustDesk allows only 127.0.0.1. Your PC name appears in public certificate logs.\n\n" + serveCommand + "\n\nCopy this command for you to run in PowerShell?"
-		if win.MessageBox(w.hwnd, wide(message), wide("Copy private Serve command"), win.MB_YESNO|win.MB_DEFBUTTON2) != win.IDYES {
-			return
-		}
-		content = serveCommand
-	} else {
+func (w *window) pair() {
+	if w.loading {
 		return
 	}
+	if w.state.QR != nil {
+		w.copy(w.state.Name, copyID)
+		return
+	}
+	if !w.state.CanConfigure {
+		return
+	}
+	name := w.state.Name
+	message := "Allow Tailscale Serve to forward private connections to RustDesk on this PC, including after restart? Your PC name will appear in public certificate logs.\n\n" + name + "\n\nConfirm that only your iPhone can reach TCP 8443 in Tailscale, external TCP 21118 is blocked and RustDesk allows only 127.0.0.1.\n\n" + serveCommand
+	if win.MessageBox(w.hwnd, wide(message), wide("Enable private link"), win.MB_YESNO|win.MB_DEFBUTTON2) != win.IDYES {
+		return
+	}
+	w.loading = true
+	w.configuring = true
+	w.update()
+	go func() {
+		w.updates <- configure(name, diagnose, enableServe)
+		win.PostMessage(w.hwnd, done, 0, 0)
+	}()
+}
+
+func (w *window) copy(content string, id int32) {
 	if !clipboard(w.hwnd, content) {
 		win.MessageBox(w.hwnd, wide("Clipboard unavailable. Try again."), wide("Home PC"), win.MB_OK|win.MB_ICONWARNING)
 		return
 	}
-	button := win.GetDlgItem(w.hwnd, copyID)
+	button := win.GetDlgItem(w.hwnd, id)
 	win.SendMessage(button, win.WM_SETTEXT, 0, uintptr(unsafe.Pointer(wide("Copied"))))
 }
 
@@ -170,10 +223,50 @@ func (w *window) event(hwnd win.HWND, msg uint32, wp, lp uintptr) uintptr {
 		select {
 		case w.state = <-w.updates:
 			w.loading = false
+			w.configuring = false
 			w.update()
+			if w.state.Notice != "" {
+				w.prompting = true
+				if w.state.CanConfigure && w.state.Name != "" {
+					message := w.state.Notice + "\n\n" + serveCommand + "\n\nCopy this command for manual review?"
+					if win.MessageBox(hwnd, wide(message), wide("Check private link"), win.MB_YESNO|win.MB_DEFBUTTON2) == win.IDYES {
+						w.copy(serveCommand, copyID)
+					}
+				} else {
+					win.MessageBox(hwnd, wide(w.state.Notice), wide("Check private link"), win.MB_OK)
+				}
+				w.prompting = false
+			}
 		default:
 		}
+	case win.WM_TIMER, win.WM_ACTIVATEAPP:
+		if w.watch && !w.prompting && wp != 0 && !win.IsIconic(hwnd) &&
+			(msg == win.WM_ACTIVATEAPP || (win.GetForegroundWindow() == hwnd && w.state.QR == nil)) {
+			w.refresh()
+		}
+		return win.DefWindowProc(hwnd, msg, wp, lp)
+	case win.WM_SETTINGCHANGE, win.WM_SYSCOLORCHANGE:
+		w.colors = systemPalette()
+		win.InvalidateRect(hwnd, nil, true)
+		if w.hwnd != 0 {
+			for id := int32(refreshID); id <= nextID; id++ {
+				if h := win.GetDlgItem(hwnd, id); h != 0 {
+					win.InvalidateRect(h, nil, true)
+				}
+			}
+		}
+	case win.WM_DRAWITEM:
+		if wp >= refreshID && wp <= nextID {
+			w.button(win.GetDlgItem(hwnd, int32(wp)), int32(wp))
+			return 1
+		}
 	case win.WM_COMMAND:
+		if w.prompting {
+			return 0
+		}
+		w.prompting = true
+		defer func() { w.prompting = false }()
+		ts, rd := installers(runtime.GOARCH)
 		switch uint16(wp) {
 		case refreshID:
 			w.refresh()
@@ -184,11 +277,13 @@ func (w *window) event(hwnd win.HWND, msg uint32, wp, lp uintptr) uintptr {
 			}
 			win.MessageBox(hwnd, wide(instructions), wide("Home PC  •  Setup guide"), win.MB_OK)
 		case tailscaleID:
-			w.open("https://tailscale.com/download/windows")
+			w.open(ts)
 		case rustDeskID:
-			w.open("https://rustdesk.com/download")
+			w.open(rd)
 		case copyID:
-			w.copy()
+			w.pair()
+		case nextID:
+			w.next()
 		case win.IDCANCEL:
 			win.DestroyWindow(hwnd)
 		}
@@ -200,6 +295,7 @@ func (w *window) event(hwnd win.HWND, msg uint32, wp, lp uintptr) uintptr {
 		w.paint(dc)
 		win.EndPaint(hwnd, &ps)
 	case win.WM_DESTROY:
+		win.KillTimer(hwnd, 1)
 		win.DeleteObject(win.HGDIOBJ(w.font))
 		win.PostQuitMessage(0)
 	default:
@@ -215,6 +311,8 @@ func main() {
 		win.MessageBox(0, wide("Windows could not open the pairing window. Use the full Tailscale name in the iPhone app."), wide("Home PC"), win.MB_ICONERROR)
 		return
 	}
+	w.watch = true
+	win.SetTimer(w.hwnd, 1, 12000, 0)
 	w.refresh()
 	win.ShowWindow(w.hwnd, win.SW_SHOWNORMAL)
 	win.UpdateWindow(w.hwnd)

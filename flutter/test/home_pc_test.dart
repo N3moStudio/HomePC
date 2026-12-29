@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/mobile/home_pc/access.dart';
+import 'package:flutter_hbb/mobile/home_pc/controls.dart';
+import 'package:flutter_hbb/mobile/home_pc/link.dart';
 import 'package:flutter_hbb/mobile/home_pc/gestures.dart';
 import 'package:flutter_hbb/mobile/home_pc/home.dart';
 import 'package:flutter_hbb/mobile/home_pc/scan.dart';
@@ -11,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_code_scanner/qr_code_scanner.dart';
 
 void main() {
+  uiTests();
   final sample = Platform.environment['HOMEPC_PAIRING_FILE'];
   if (sample != null) {
     testWidgets('the QR decoded on Windows opens the expected TLS endpoint',
@@ -327,6 +330,7 @@ void registerSimulatorFlow(String payload) {
     String? removed;
     await tester.pumpWidget(MaterialApp(
       home: HomePcPage(
+        probe: (_) async => PcLink.online,
         launch: (_, id, secret) async {
           expect(secret, isNull);
           endpoint = id;
@@ -344,6 +348,7 @@ void registerSimulatorFlow(String payload) {
     await readBack.load();
     expect(readBack.host, host);
     expect(readBack.protected, isFalse);
+    expect(find.text('Online'), findsOneWidget);
     await tester.ensureVisible(find.text('Forget this PC'));
     await tester.tap(find.text('Forget this PC'));
     await tester.pumpAndSettle();
@@ -353,5 +358,54 @@ void registerSimulatorFlow(String payload) {
     await readBack.load();
     expect(readBack.host, isNull);
     expect(find.text('Add your PC'), findsOneWidget);
+    await checkDock(tester);
+  });
+}
+
+Future<void> checkDock(WidgetTester tester) async {
+  final events = <String>[];
+  await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+          body: SafeArea(
+              child: HomeDock(
+                  precise: false,
+                  touch: false,
+                  keyboard: () => events.add('keyboard'),
+                  mode: () => events.add('touch'),
+                  lens: () => events.add('lens'),
+                  menu: () => events.add('menu'),
+                  disconnect: () => events.add('disconnect'))))));
+  await tester.pumpAndSettle();
+  for (final key in [
+    'Keyboard',
+    'Use direct touch',
+    'Precision lens',
+    'More controls',
+    'Hide controls'
+  ]) {
+    await tester.tap(find.byTooltip(key));
+    await tester.pumpAndSettle();
+  }
+  expect(find.byTooltip('Keyboard'), findsNothing);
+  await tester.drag(find.byTooltip('Show controls'), const Offset(-125, -135));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Show controls'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Disconnect'));
+  await tester.pumpAndSettle();
+  expect(events, ['keyboard', 'touch', 'lens', 'menu', 'disconnect']);
+}
+
+void uiTests() {
+  testWidgets('floating controls stay reachable after dragging and folding',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await checkDock(tester);
+    tester.view.physicalSize = const Size(568, 320);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Keyboard').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Disconnect').hitTestable(), findsOneWidget);
   });
 }

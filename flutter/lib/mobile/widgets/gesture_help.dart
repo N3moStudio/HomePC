@@ -97,11 +97,11 @@ class _GestureHelpState extends State<GestureHelp> {
                       ToggleSwitch(
                         initialLabelIndex: _selectedIndex,
                         activeFgColor: Colors.white,
-                        inactiveFgColor: Colors.white60,
-                        activeBgColor: [MyTheme.accent],
-                        inactiveBgColor: Theme.of(context).hintColor,
+                        inactiveFgColor: isIOS ? Theme.of(context).colorScheme.onSurface : Colors.white60,
+                        activeBgColor: [isIOS ? const Color(0xff006453) : MyTheme.accent],
+                        inactiveBgColor: isIOS ? Theme.of(context).colorScheme.surfaceContainerHighest : Theme.of(context).hintColor,
                         totalSwitches: 2,
-                        minWidth: 150,
+                        minWidth: isIOS ? ((size.width - 32) / 2).clamp(108.0, 150.0) : 150,
                         fontSize: 15,
                         iconSize: 18,
                         labels: [
@@ -372,18 +372,19 @@ class GestureInfo extends StatelessWidget {
             Icon(
               icon,
               size: iconSize,
-              color: iconColor,
+              color: isIOS ? Theme.of(context).colorScheme.primary : iconColor,
             ),
             SizedBox(height: 6),
             Text(fromText,
                 textAlign: TextAlign.center,
                 style:
-                    TextStyle(fontSize: 9, color: Theme.of(context).hintColor)),
+                    TextStyle(fontSize: isIOS ? 12 : 9, color: isIOS ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).hintColor)),
             SizedBox(height: 3),
             Text(toText,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: isIOS ? 14 : 12,
+                    fontWeight: isIOS ? FontWeight.w600 : null,
                     color: Theme.of(context).textTheme.bodySmall?.color))
           ],
         ));

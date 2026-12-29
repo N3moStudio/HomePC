@@ -78,7 +78,14 @@ class _ScanHomePcState extends State<ScanHomePc> {
         MediaQuery.orientationOf(context) == Orientation.landscape;
     return Scaffold(
       backgroundColor: const Color(0xff0b3039),
-      appBar: AppBar(title: const Text('Scan your PC code')),
+      appBar: AppBar(
+        backgroundColor: const Color(0xff0b3039),
+        foregroundColor: Colors.white,
+        centerTitle: true,
+        elevation: 0,
+        title: const Text('Scan your PC code',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18)),
+      ),
       body: SafeArea(
         child: Flex(
           direction: landscape ? Axis.horizontal : Axis.vertical,
@@ -93,7 +100,7 @@ class _ScanHomePcState extends State<ScanHomePc> {
                   padding: const EdgeInsets.all(20),
                   child: Text(
                       _message ??
-                          'Open Home PC on Windows and scan its pairing code.',
+                          'Point your camera at the code in Home PC on Windows.',
                       textAlign: TextAlign.center,
                       style:
                           const TextStyle(color: Colors.white, fontSize: 16)),

@@ -15,6 +15,18 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+func enableServe() bool {
+	programFiles, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, filepath.Join(programFiles, "Tailscale", "tailscale.exe"), serveArgs()...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return cmd.Run() == nil
+}
+
 func diagnose() result {
 	var status, serve []byte
 	var checks sync.WaitGroup
@@ -58,9 +70,9 @@ func rustDeskListener() check {
 		}
 	}
 	if !found {
-		return check{false, "Install RustDesk as a service. Secure port 21118 before enabling Direct IP."}
+		return check{false, "Install the service and set a password. Protect port 21118 before enabling Direct IP."}
 	}
-	return check{true, "RustDesk is listening on port 21118. Confirm the firewall and IP whitelist."}
+	return check{true, "Listening on 21118. Verify your firewall and IP whitelist."}
 }
 
 // Request the local listener table with owner PIDs. No network probe is made.

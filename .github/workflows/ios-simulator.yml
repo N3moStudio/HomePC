@@ -14,8 +14,8 @@ permissions:
 jobs:
   pairing:
     if: github.repository == 'N3moStudio/HomePC' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
-    runs-on: macos-15
-    timeout-minutes: 25
+    runs-on: macos-15-intel
+    timeout-minutes: 42
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:

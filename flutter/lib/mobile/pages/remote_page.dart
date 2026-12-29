@@ -24,6 +24,8 @@ import '../../models/platform_model.dart';
 import '../../models/shortcut_model.dart';
 import '../../utils/image.dart';
 import '../home_pc/access.dart';
+import '../home_pc/controls.dart';
+import '../home_pc/style.dart';
 import '../widgets/dialog.dart';
 import '../widgets/custom_scale_widget.dart';
 
@@ -92,6 +94,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   Timer? _timer;
   bool _showBar = !isWebDesktop;
   bool _showGestureHelp = false;
+  final _precision = ValueNotifier<bool>(false);
+  bool _restoreTouch = false;
   String _value = '';
   Orientation? _currentOrientation;
   final _uniqueKey = UniqueKey();
@@ -188,6 +192,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   @override
   Future<void> dispose() async {
+    _precision.dispose();
+    if (isIOS) gFFI.ffiModel.cancelHomeRetry();
     HardwareKeyboard.instance.removeHandler(_handleLocalKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     // Close the session up-front. `gFFI.close()` below only calls `sessionClose`
@@ -228,6 +234,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (isIOS && state == AppLifecycleState.paused) {
+      gFFI.ffiModel.cancelHomeRetry();
       homeAccess.end();
       inputModel.resetModifiers();
       unawaited(bind.sessionClose(sessionId: sessionId));
@@ -493,7 +500,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   Widget _bottomWidget() => _showGestureHelp
       ? getGestureHelp()
-      : (_showBar && gFFI.ffiModel.pi.displays.isNotEmpty
+      : (!isIOS && _showBar && gFFI.ffiModel.pi.displays.isNotEmpty
           ? getBottomAppBar()
           : Offstage());
 
@@ -554,7 +561,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                       : Offstage(),
                 ],
               )),
-          body: Obx(
+          body: _withDock(keyboardIsVisible, Obx(
             () => getRawPointerAndKeyBody(Overlay(
               initialEntries: [
                 OverlayEntry(builder: (context) {
@@ -581,6 +588,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                         : RawTouchGestureDetectorRegion(
                                             child: getBodyForMobile(),
                                             ffi: gFFI,
+                                            precision: isIOS ? _precision : null,
                                           )),
                               );
                             }),
@@ -589,8 +597,108 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                 })
               ],
             )),
-          )),
+          ))),
     );
+  }
+
+  Widget _withDock(bool keyboard, Widget desktop) {
+    if (!isIOS) return desktop;
+    return Stack(fit: StackFit.expand, children: [
+      desktop,
+      if (!keyboard && !_showGestureHelp)
+        Obx(() {
+          final model = gFFI.ffiModel;
+          if (!model.pi.isSet.value || model.waitForFirstImage.value ||
+              gFFI.chatModel.softKeyboardRequested.value) {
+            return const SizedBox.shrink();
+          }
+          return SafeArea(
+            child: Consumer<FfiModel>(builder: (context, ffi, _) {
+              final input = !ffi.viewOnly && ffi.keyboard;
+              final mode = input && !ffi.isPeerAndroid &&
+                  bind.mainGetBuildinOption(key: kOptionHideToolbarKeyboardSettings) != 'Y';
+              return Theme(
+                data: HomeStyle.of(context).theme,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _precision,
+                  builder: (context, precise, _) => HomeDock(
+                    precise: precise,
+                    touch: ffi.touchMode,
+                    keyboard: input ? openKeyboard : null,
+                    lens: mode ? _toggleLens : null,
+                    mode: mode ? _switchMode : null,
+                    menu: () => _showControlSheet(mode),
+                    disconnect: () => clientClose(sessionId, gFFI),
+                  ),
+                ),
+              );
+            }),
+          );
+        }),
+    ]);
+  }
+
+  void _toggleLens() {
+    final ffi = gFFI.ffiModel;
+    // Precision always behaves like a trackpad, leaving the saved preference intact.
+    if (!_precision.value) {
+      _restoreTouch = ffi.touchMode;
+      if (ffi.touchMode) ffi.toggleTouchMode();
+      inputModel.setRelativeMouseMode(false);
+    } else if (_restoreTouch && !ffi.touchMode) {
+      ffi.toggleTouchMode();
+    }
+    _precision.value = !_precision.value;
+  }
+
+  void _switchMode() {
+    _precision.value = false;
+    inputModel.setRelativeMouseMode(false);
+    final ffi = gFFI.ffiModel;
+    ffi.toggleTouchMode();
+    bind.mainSetLocalOption(key: kOptionTouchMode, value: ffi.touchMode ? 'Y' : 'N');
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(
+      content: Text(ffi.touchMode ? 'Direct touch  ·  Tap a target' : 'Trackpad  ·  Swipe to aim, tap to click'),
+      duration: const Duration(milliseconds: 1400),
+    ));
+  }
+
+  Future<void> _showControlSheet(bool mode) async {
+    final style = HomeStyle.of(context);
+    final selected = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      backgroundColor: style.panel,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (sheet) {
+        Widget item(IconData icon, String label, VoidCallback action) =>
+            ListTile(leading: Icon(icon, color: style.tint), title: Text(label),
+                onTap: () => Navigator.pop(sheet, action));
+        return Theme(data: style.theme, child: SafeArea(
+          child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(12,12,12,16),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 36, height: 4, decoration: BoxDecoration(
+                  color: style.line, borderRadius: BorderRadius.circular(4))),
+              ListTile(title: Text('Session controls', style: TextStyle(
+                  fontWeight: FontWeight.w600, fontSize: 21, color: style.ink)),
+                  subtitle: const Text('Drag the dotted handle to move the toolbar. Tap it to hide or show the controls.')),
+              if (mode)
+                item(Icons.gesture_rounded, 'Gestures & virtual mouse', () {
+                  if (_precision.value) _toggleLens();
+                  setState(() => _showGestureHelp = true);
+                }),
+              if (bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) != 'Y')
+                item(Icons.desktop_windows_outlined, 'Display & sound',
+                    () => showOptions(context, widget.id, gFFI.dialogManager)),
+              item(Icons.chat_bubble_outline, 'Chat', () => onPressedTextChat(widget.id)),
+              item(Icons.bolt_outlined, 'Windows actions', () => showActions(widget.id)),
+            ]))));
+      });
+    if (mounted) selected?.call();
   }
 
   bool _handleLocalKeyEvent(KeyEvent event) => handleMobileLocalKeyEvent(event,
@@ -737,6 +845,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
               showGestureHelp: _showGestureHelp);
         }),
         if (showCursorPaint) CursorPaint(widget.id),
+        if (isIOS)
+          Positioned.fill(child: IgnorePointer(child: ValueListenableBuilder<bool>(
+            valueListenable: _precision,
+            builder: (_, enabled, __) => enabled
+                ? const _PcLens() : const SizedBox.shrink(),
+          ))),
         if (gFFI.ffiModel.touchMode)
           FloatingMouse(
             ffi: gFFI,
@@ -972,8 +1086,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   }
 
   /// aka changeTouchMode
-  BottomAppBar getGestureHelp() {
-    return BottomAppBar(
+  Widget getGestureHelp() {
+    final bar = BottomAppBar(
+        color: isIOS ? HomeStyle.of(context).panel : null,
         child: SingleChildScrollView(
             controller: ScrollController(),
             padding: EdgeInsets.symmetric(vertical: 10),
@@ -987,6 +1102,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
               virtualMouseMode: gFFI.ffiModel.virtualMouseMode,
               inputModel: gFFI.inputModel,
             )));
+    return isIOS ? Theme(data: HomeStyle.of(context).buildTheme(material3: false), child: bar) : bar;
   }
 
   // * Currently mobile does not enable map mode
@@ -1253,6 +1369,22 @@ class ImagePaint extends StatelessWidget {
       painter: ImagePainter(
           image: m.image, x: c.x / s, y: (c.y + adjust) / s, scale: s),
     );
+  }
+}
+
+class _PcLens extends StatelessWidget {
+  const _PcLens();
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = Provider.of<ImageModel>(context).image;
+    if (frame == null) return const SizedBox.shrink();
+    final canvas = Provider.of<CanvasModel>(context);
+    final cursor = Provider.of<CursorModel>(context);
+    final pixel = Offset(cursor.x, cursor.y);
+    final screen = pixel * canvas.scale + Offset(canvas.x, canvas.y + canvas.getAdjustY());
+    return RepaintBoundary(child: CustomPaint(
+        painter: HomeLens(frame, pixel, screen, canvas.scale)));
   }
 }
 

@@ -208,7 +208,7 @@ jobs:
           set -euo pipefail
           git -C "$(dirname "$(dirname "$(command -v flutter)")")" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
           flutter pub get --enforce-lockfile
-          dart analyze lib/main.dart lib/models/native_model.dart lib/common/widgets/{dialog,gestures,remote_input,toolbar}.dart lib/mobile/widgets/gesture_help.dart lib/mobile/pages/remote_page.dart lib/mobile/home_pc test/home_pc_test.dart test/home_pc_touch_test.dart
+          dart analyze lib/main.dart lib/models/native_model.dart lib/models/model.dart lib/common/widgets/{dialog,gestures,remote_input,toolbar}.dart lib/mobile/widgets/gesture_help.dart lib/mobile/pages/remote_page.dart lib/mobile/home_pc test/home_pc_test.dart test/home_pc_touch_test.dart
           HOMEPC_PAIRING_FILE="$RUNNER_TEMP/pairing.txt" flutter test --no-pub test/home_pc_test.dart test/home_pc_touch_test.dart
 
       - name: Install assembler tools

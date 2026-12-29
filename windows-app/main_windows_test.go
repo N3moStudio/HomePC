@@ -24,6 +24,12 @@ func TestPairingWindow(t *testing.T) {
 	if win.IsWindowEnabled(win.GetDlgItem(w.hwnd, copyID)) {
 		t.Fatal("copy available before checks")
 	}
+	w.updates <- inspect([]byte(sampleStatus), []byte("{}"), check{OK: true})
+	win.SendMessage(w.hwnd, done, 0, 0)
+	win.UpdateWindow(w.hwnd)
+	if !win.IsWindowEnabled(win.GetDlgItem(w.hwnd, copyID)) || win.IsWindowVisible(win.GetDlgItem(w.hwnd, nextID)) {
+		t.Fatal("private link setup action unavailable")
+	}
 	w.updates <- fixture()
 	win.SendMessage(w.hwnd, done, 0, 0)
 	win.UpdateWindow(w.hwnd)

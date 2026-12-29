@@ -2,7 +2,7 @@
 
 Home PC pairs a Windows setup companion with a custom RustDesk iPhone client. The official Windows RustDesk service stays unchanged. Use [HOMEPC.md](HOMEPC.md) for the phone and PC setup. The illustrations and iOS icon are original. The upstream source remains under its [AGPL-3.0 licence](LICENCE). The optional offline QR generator is [qrcode-generator 1.4.4](https://github.com/kazuhikoarase/qrcode-generator) under the [MIT licence](windows-setup/LICENSE-qrcode.txt).
 
-Get the [unsigned test downloads and their matching source](https://github.com/N3moStudio/HomePC/releases/tag/homepc-1.5.5-test.1). The Windows ARM64 installer hint is the only app change since the iPhone build.
+Get the [unsigned test downloads and their matching source](https://github.com/N3moStudio/HomePC/releases/tag/homepc-1.5.5-test.2). Build 74 uses the matching Windows and iPhone sources on the same revision. Check the linked release notes for the run and package hashes.
 
 ## Build and test with GitHub Actions
 
@@ -11,7 +11,7 @@ The [Home PC workflow](https://github.com/N3moStudio/HomePC/actions/workflows/ho
 1. Use `git clone --recurse-submodules https://github.com/N3moStudio/HomePC.git` for a local checkout. After pulling a later version, run `git submodule update --init --recursive` to restore the pinned common library.
 2. The manual workflow uses [standard GitHub-hosted runners](https://docs.github.com/en/billing/concepts/product-billing/github-actions). All jobs require the public repository and branch above. No workflow runs automatically on push or pull request.
 3. In **Actions**, choose **Home PC Windows and iPhone** and **Run workflow**. Windows 11 ARM64 and Windows Server 2022 x64 each test the native pairing window, compare the two QR renderers and check the executable architecture. Linux compares the decoded samples, passes the ARM64 result to Flutter, tests password handling and gestures, exercises the Rust TLS connection and checks the transport for the arm64 iOS target. Leave **Build the unsigned iPhone app** enabled to generate the native bridge in parallel with Windows. The Mac waits for the bridge and compatibility checks. It verifies the generated interfaces before compiling native libraries. Disable it for a shorter Windows and compatibility run.
-4. The Mac job builds the actual iPhone app, checks the executable and bundle ID, then packages the unsigned IPA. A separate Mac starts the iPhone Simulator check as soon as Windows produces the fixture. It uses the Home PC screen, Swift channel and Windows sample with a simulated remote session. Run [Home PC iPhone Simulator](https://github.com/N3moStudio/HomePC/actions/workflows/ios-simulator.yml) on its own for a faster check using the same fictional name. It verifies manual pairing, name readback and Forget. The simulator excludes the physical-device RustDesk library. Verify the final job status even if an artifact exists. Download **HomePC-Windows-ARM64** or **HomePC-Windows-x64** and **HomePC-unsigned** within three days. Compare the SHA-256 of the unsigned IPA with the checksum inside its ZIP using `Get-FileHash .\HomePC-unsigned.ipa -Algorithm SHA256`. No workflow uploads a signing certificate or publishes a release.
+4. The Mac job builds the actual iPhone app, checks the executable and bundle ID, then packages the unsigned IPA. A separate Mac starts the iPhone Simulator check as soon as Windows produces the fixture. It uses the Home PC screen, Swift channel and Windows sample with a simulated remote session. Run [Home PC iPhone Simulator](https://github.com/N3moStudio/HomePC/actions/workflows/ios-simulator.yml) on its own for a faster check using the same fictional name. It verifies manual pairing, name readback, Forget and the floating control callbacks. Status and desktop callbacks use test data. The simulator excludes the physical-device RustDesk library. Verify the final job status even if an artifact exists. Download **HomePC-Windows-ARM64** or **HomePC-Windows-x64** and **HomePC-unsigned** within three days. Compare the SHA-256 of the unsigned IPA with the checksum inside its ZIP using `Get-FileHash .\HomePC-unsigned.ipa -Algorithm SHA256`. No workflow uploads a signing certificate or publishes a release.
 5. Sign the unsigned app locally with an identity you control. Verify that [the provisioning profile](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles) covers your device and the bundle ID `app.homepc.personalclient`, or a suitable wildcard, and matches the certificate. Keep the signing key, profile and password private.
 6. Confirm the app launches after reboot and after a same-identity update. Test camera permission, biometric cancellation, enrollment changes, Keychain deletion and reconnect before using a real password. A valid launch does not establish the safety of shared signing credentials.
 
@@ -29,7 +29,11 @@ The [Home PC workflow](https://github.com/N3moStudio/HomePC/actions/workflows/ho
 
 The iPhone build generates the native bridge from this checkout using the pinned upstream tools. The Windows app source and build instructions are in [windows-app](windows-app/README.md). See [the workflow](.github/workflows/homepc-ios.yml) for exact commands. Use the lockfiles. The companion includes separate [third-party notices](windows-app/THIRD-PARTY.txt).
 
-## Checks on GitHub
+## Build 74 coverage
+
+The Windows checks exercise the native window and the changes to the setup flow, including installer architecture and a simulated Serve command. The command test rejects a changed PC name, conflicting rules and unavailable listeners. It never configures the runner for remote access. The iPhone tests include the Windows QR payload, route filtering, bounded retries, drag cancellation, pointer gain, pinch and scroll classification, status refresh, view-only mode, lens drawing and toolbar interaction. A real iPhone is required to evaluate touch feel, haptics, biometric unlocking, camera use and Wi-Fi to cellular handoff.
+
+## Historical GitHub checks for build 73
 
 The [Windows ARM64 and x64 run](https://github.com/N3moStudio/HomePC/actions/runs/52227877103) used [revision a14cf45](https://github.com/N3moStudio/HomePC/commit/a14cf45d995b5c6bcc64a0643945e31b3c4276fd). The iPhone client is unchanged across these runs. The original [Windows and iPhone workflow](https://github.com/N3moStudio/HomePC/actions/runs/52217262670) used [source 24ad124](https://github.com/N3moStudio/HomePC/commit/24ad12475284ad03e21e7696c55f221704a689e6). The [standalone simulator workflow](https://github.com/N3moStudio/HomePC/actions/runs/52218951285) used [revision 725877f](https://github.com/N3moStudio/HomePC/commit/725877f8fc8745cdb59a727485fd8f28fd14ab6b), which changed only the workflow and its documentation.
 
@@ -49,7 +53,7 @@ The [Windows ARM64 and x64 run](https://github.com/N3moStudio/HomePC/actions/run
 
 Only the tests use the fictional host. Real pairing requires the name of your PC, the Tailscale configuration and a RustDesk password. The checks above used no personal signing material.
 
-## Local verification
+## Historical local verification for build 73
 
 - Compared the two iPhone builds. All 189 file paths, executable permissions and property lists matched. The 21 native binaries had the same architecture, target platform and linked dependencies. The contents of 187 files matched byte for byte. The compiled Runner and App framework differed. The release keeps the first IPA with SHA-256 `31b0499bcdf71c3ca59eae4b6b2e9ade564d6e63aac96c77a8aad513dfe6125d`.
 - Decoded the download QR in the [ARM64 setup guide](docs/homepc/HomePC-ARM64-Setup.pdf) at two resolutions. It points to the public IPA download. The private pairing code is generated separately on Windows. Downloaded the five public release files and verified their SHA-256 hashes.
@@ -83,6 +87,20 @@ flutter test --no-pub test/home_pc_test.dart test/home_pc_touch_test.dart -r exp
 ```
 
 ## Existing code paths changed
+
+Build 74 extends the regression surface below.
+
+| Files | What to verify |
+| --- | --- |
+| flutter/pubspec.yaml and flutter/lib/main.dart | Build number 74 and the iOS-only saved-PC reachability check. |
+| flutter/lib/mobile/home_pc/{home,scan,style,link,controls,gestures}.dart | Light and dark layout, QR entry, backgrounding, status timers, drag targets and frame magnification. |
+| flutter/lib/mobile/pages/remote_page.dart and flutter/lib/mobile/widgets/gesture_help.dart | Floating controls, trackpad and touch mode, session settings and keyboard visibility. Other platforms retain the bottom toolbar. |
+| flutter/lib/common/widgets/{gestures,remote_input}.dart | Pointer timing, click feedback, cancellation and release of held taps. The new gesture cleanup is enabled for the iPhone session. |
+| flutter/lib/models/model.dart | Retry only recognized iOS network errors, cancel timers on success or exit and preserve authentication prompts. |
+| windows-app/{main_windows,draw_windows,detect_windows,pairing,setup}.go | Theme, rechecking, local approval, CLI arguments and QR compatibility. Existing PowerShell setup remains available. |
+| flutter/test/home_pc*_test.dart, windows-app/*_test.go, homepc-tests/iphone/simulator.sh, .github/workflows/{homepc-ios,ios-simulator}.yml | Run the new regressions on both Windows architectures and the Flutter client, analyze the reconnect model and allow for simulator startup. |
+
+The following table covers the earlier RustDesk integration.
 
 | Files in the upstream project | Why the path changes |
 | --- | --- |

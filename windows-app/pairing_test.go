@@ -66,3 +66,46 @@ func TestServeSetupAvailableOnlyWhenReady(t *testing.T) {
 		t.Fatal("unrelated HTTPS service blocked private setup")
 	}
 }
+
+func TestEnablePrivateLink(t *testing.T) {
+	start := inspect([]byte(sampleStatus), []byte("{}"), check{OK: true})
+	if got := strings.Join(serveArgs(), " "); got != "serve --bg --tls-terminated-tcp=8443 tcp://127.0.0.1:21118" {
+		t.Fatal("unexpected Serve arguments", got)
+	}
+	for _, changed := range []result{
+		fixture(),
+		inspect([]byte(sampleStatus), []byte("null"), check{OK: true}),
+		inspect([]byte(sampleStatus), []byte("{}"), check{}),
+		inspect([]byte(sampleStatus), []byte(`{"TCP":{"8443":{"HTTPS":true}}}`), check{OK: true}),
+		inspect([]byte(strings.Replace(sampleStatus, "ATLAS", "OTHER", 1)), []byte("{}"), check{OK: true}),
+	} {
+		s := configure(start.Name, func() result { return changed }, func() bool { t.Fatal("changed settings used"); return false })
+		if s.Notice == "" {
+			t.Fatal("missing notice")
+		}
+	}
+	calls := 0
+	got := configure(start.Name, func() result {
+		if calls == 0 {
+			return start
+		}
+		return fixture()
+	}, func() bool { calls++; return true })
+	if calls != 1 || got.Notice != "" || got.QR == nil {
+		t.Fatal("failed to verify the new rule")
+	}
+	failed := configure(start.Name, func() result { return start }, func() bool { return false })
+	if failed.Notice == "" || failed.QR != nil {
+		t.Fatal("failed rule reported as ready")
+	}
+}
+
+func TestInstallerArchitecture(t *testing.T) {
+	for _, arch := range []struct{ goarch, ts, rust string }{{"arm64", "arm64", "aarch64"}, {"amd64", "amd64", "x86_64"}} {
+		ts, rd := installers(arch.goarch)
+		if !strings.HasPrefix(ts, "https://pkgs.tailscale.com/stable/") || !strings.HasSuffix(ts, "-"+arch.ts+".msi") ||
+			!strings.HasPrefix(rd, "https://github.com/rustdesk/rustdesk/releases/") || !strings.HasSuffix(rd, "-"+arch.rust+".msi") {
+			t.Fatal(ts, rd)
+		}
+	}
+}

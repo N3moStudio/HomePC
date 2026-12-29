@@ -65,4 +65,4 @@ devices = json.load(sys.stdin)["devices"]
 print(next(d["udid"] for platform, entries in reversed(list(devices.items()))
            if "iOS-" in platform for d in entries if d["name"].startswith("iPhone") and d["isAvailable"]))')
 xcrun simctl bootstatus "$device" -b
-flutter test --no-pub -d "$device" --dart-define="WINDOWS_PAIRING=$sample" integration_test/pairing_test.dart
+flutter test --timeout 2x --no-pub -d "$device" --dart-define="WINDOWS_PAIRING=$sample" integration_test/pairing_test.dart

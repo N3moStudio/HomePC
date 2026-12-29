@@ -181,6 +181,7 @@ class CustomTouchGestureRecognizer extends ScaleGestureRecognizer {
 
   DragUpdateDetails _getDragUpdateDetails(ScaleUpdateDetails d) =>
       DragUpdateDetails(
+          sourceTimeStamp: d.sourceTimeStamp,
           globalPosition: d.focalPoint,
           localPosition: d.localFocalPoint,
           delta: d.focalPointDelta);
@@ -211,7 +212,9 @@ class CustomTouchGestureRecognizer extends ScaleGestureRecognizer {
 }
 
 class HoldTapMoveGestureRecognizer extends GestureRecognizer {
+  final bool releaseOnLift;
   HoldTapMoveGestureRecognizer({
+    this.releaseOnLift = false,
     Object? debugOwner,
     Set<PointerDeviceKind>? supportedDevices,
   }) : super(
@@ -299,6 +302,10 @@ class HoldTapMoveGestureRecognizer extends GestureRecognizer {
         _registerFirstTap(tracker);
       } else if (_secondTap != null) {
         if (event.pointer == _secondTap!.pointer) {
+          if (releaseOnLift) {
+            _finishDrag(cancelled: false);
+            return;
+          }
           if (onHoldDragEnd != null) {
             onHoldDragEnd!(DragEndDetails());
             _secondTap = null;
@@ -325,6 +332,7 @@ class HoldTapMoveGestureRecognizer extends GestureRecognizer {
           }
           if (onHoldDragUpdate != null) {
             onHoldDragUpdate!(DragUpdateDetails(
+                sourceTimeStamp: event.timeStamp,
                 globalPosition: event.position,
                 localPosition: event.localPosition,
                 delta: event.delta));
@@ -365,7 +373,40 @@ class HoldTapMoveGestureRecognizer extends GestureRecognizer {
     }
   }
 
+  // Complete both held arenas together and cancel the delayed mouse-down.
+  // Clear the references before resolving: the arena can synchronously reject.
+  void _finishDrag({required bool cancelled}) {
+    final dragging = _isStart;
+    _isStart = false;
+    _stopFirstTapUpTimer();
+    _stopSecondTapDownTimer();
+    final first = _firstTap;
+    final second = _secondTap;
+    final pending = {..._trackers.values, if (first != null) first};
+    _firstTap = _secondTap = null;
+    _trackers.clear();
+    for (final tracker in pending) {
+      _freezeTracker(tracker);
+      if (!dragging || (tracker != first && tracker != second)) {
+        tracker.entry.resolve(GestureDisposition.rejected);
+      }
+      if (tracker == first || tracker == second) {
+        GestureBinding.instance.gestureArena.release(tracker.pointer);
+      }
+    }
+    if (!dragging) return;
+    if (cancelled) {
+      _checkCancel();
+    } else {
+      onHoldDragEnd?.call(DragEndDetails());
+    }
+  }
+
   void _reject(_TapTracker tracker) {
+    if (releaseOnLift) {
+      _finishDrag(cancelled: true);
+      return;
+    }
     try {
       _checkCancel();
       _isStart = false;
@@ -385,6 +426,10 @@ class HoldTapMoveGestureRecognizer extends GestureRecognizer {
   }
 
   void _reset() {
+    if (releaseOnLift) {
+      _finishDrag(cancelled: true);
+      return;
+    }
     _isStart = false;
     // debugPrint("reset");
     _stopFirstTapUpTimer();
@@ -426,7 +471,7 @@ class HoldTapMoveGestureRecognizer extends GestureRecognizer {
     if (_firstTap != null) {
       _stopFirstTapUpTimer();
       _freezeTracker(_firstTap!);
-      _firstTap = null;
+      if (!releaseOnLift) _firstTap = null;
     }
 
     _startSecondTapDownTimer();

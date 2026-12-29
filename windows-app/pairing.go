@@ -73,7 +73,7 @@ type check struct {
 
 type result struct {
 	Tailscale, RustDesk, Serve check
-	Name                       string
+	Name, Notice               string
 	CanConfigure               bool
 	QR                         *qrcode.QRCode
 }
@@ -88,21 +88,23 @@ func inspect(statusJSON, serveJSON []byte, rust check) result {
 	var status tsStatus
 	switch {
 	case json.Unmarshal(statusJSON, &status) != nil:
-		state.Tailscale.Detail = "Install the Tailscale desktop app and sign in. Check its service is running."
+		state.Tailscale.Detail = "Sign in on Windows and iPhone using the same Tailscale network."
 	case status.BackendState != "Running" || !status.Self.Online:
 		state.Tailscale.Detail = "Connect this PC and iPhone to the same Tailscale network."
 	case !pcName.MatchString(normalize(status.Self.DNSName)):
 		state.Tailscale.Detail = "Check MagicDNS and the PC name. It should end in .ts.net."
 	default:
 		state.Name = normalize(status.Self.DNSName)
-		state.Tailscale = check{true, "Connected. Turn on Run unattended for access after a restart."}
+		state.Tailscale = check{true, "Connected. Enable Run unattended to keep access after a restart."}
 	}
 
 	var cfg serveConfig
 	err := json.Unmarshal(serveJSON, &cfg)
 	rule, present := cfg.TCP["8443"]
 	switch {
-	case err != nil:
+	case !state.Tailscale.OK && err != nil:
+		state.Serve.Detail = "Sign in to Tailscale to check the private link."
+	case err != nil || strings.TrimSpace(string(serveJSON)) == "null":
 		state.Serve.Detail = "Check Tailscale is connected and run tailscale serve status in PowerShell."
 	case cfg.public():
 		state.Serve.Detail = "Check public Funnel routes to 8443 or RustDesk. Use private Serve only."
@@ -112,11 +114,11 @@ func inspect(statusJSON, serveJSON []byte, rust check) result {
 		state.Serve.Detail = "Finish connecting Tailscale first."
 	case !present:
 		state.CanConfigure = rust.OK
-		state.Serve.Detail = "After the first two checks pass, copy the Serve command and run it in PowerShell."
+		state.Serve.Detail = "Complete the first two steps, then enable the private link here."
 	case rule.TCPForward != "127.0.0.1:21118" || normalize(rule.TerminateTLS) != state.Name || rule.ProxyProtocol != 0 || rule.HTTPS || rule.HTTP:
 		state.Serve.Detail = "Port 8443 has a different rule. Check the destination before changing it."
 	default:
-		state.Serve = check{true, "Private TLS rule found on 8443, forwarding to this PC on 21118."}
+		state.Serve = check{true, "Tailscale Serve forwards port 8443 to RustDesk on this PC."}
 		if rust.OK {
 			state.QR, err = qrcode.New("homepc-v1:"+state.Name, qrcode.Medium)
 			if err != nil {

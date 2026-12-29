@@ -60,6 +60,7 @@ class RawTouchGestureDetectorRegion extends StatefulWidget {
   final Widget child;
   final FFI ffi;
   final bool isCamera;
+  final ValueNotifier<bool>? precision;
   late final InputModel inputModel = ffi.inputModel;
   late final FfiModel ffiModel = ffi.ffiModel;
 
@@ -67,6 +68,7 @@ class RawTouchGestureDetectorRegion extends StatefulWidget {
     required this.child,
     required this.ffi,
     this.isCamera = false,
+    this.precision,
   });
 
   @override
@@ -91,6 +93,23 @@ class _RawTouchGestureDetectorRegionState
   double _mouseScrollIntegral = 0; // mouse scroll speed controller
   double _scale = 1;
   final _homeMotion = TwoFingerMotion();
+  final _pointer = PointerMotion();
+
+  bool get _homeInput => isIOS && !widget.isCamera && !ffiModel.isPeerAndroid;
+
+  Offset _movement(DragUpdateDetails d) => _homeInput && !handleTouch
+      ? _pointer.move(d.delta, d.sourceTimeStamp,
+          precise: widget.precision?.value == true)
+      : d.delta;
+
+  void _click({bool firm = false}) {
+    if (!_homeInput || ffiModel.viewOnly || !ffiModel.keyboard) return;
+    if (firm) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
+  }
 
   // Workaround tap down event when two fingers are used to scale(mobile)
   TapDownDetails? _lastTapDownDetails;
@@ -167,6 +186,7 @@ class _RawTouchGestureDetectorRegionState
       if (isMoved) {
         // If pan already handled 'down', don't send it again.
         if (lastTapDownDetails != null && !_touchModePanStarted) {
+          _click();
           await inputModel.tapDown(MouseButtons.left);
         }
         await inputModel.tapUp(MouseButtons.left);
@@ -190,6 +210,7 @@ class _RawTouchGestureDetectorRegionState
         return;
       }
       // Mobile, "Mouse mode"
+      _click();
       await inputModel.tap(MouseButtons.left);
     }
   }
@@ -224,6 +245,7 @@ class _RawTouchGestureDetectorRegionState
         return;
       }
     }
+    _click(firm: true);
     await inputModel.tap(MouseButtons.left);
     await inputModel.tap(MouseButtons.left);
   }
@@ -276,6 +298,7 @@ class _RawTouchGestureDetectorRegionState
           return;
         }
       }
+      _click(firm: true);
       await inputModel.tap(MouseButtons.right);
     } else {
       // It's better to send a message to tell the controlled device that the long press event is triggered.
@@ -317,6 +340,7 @@ class _RawTouchGestureDetectorRegionState
     final isDesktopInRemoteRect = (isDesktop || isWebDesktop) &&
         ffi.cursorModel.isInRemoteRect(_doubleFinerTapPosition);
     if (isMobileMouseMode || isDesktopInRemoteRect) {
+      _click(firm: true);
       await inputModel.tap(MouseButtons.right);
     }
   }
@@ -328,6 +352,8 @@ class _RawTouchGestureDetectorRegionState
     }
     if (!handleTouch) {
       if (isSpecialHoldDragActive) return;
+      _pointer.reset();
+      _click(firm: true);
       await inputModel.sendMouse('down', MouseButtons.left);
     }
   }
@@ -338,7 +364,7 @@ class _RawTouchGestureDetectorRegionState
     }
     if (!handleTouch) {
       if (isSpecialHoldDragActive) return;
-      await ffi.cursorModel.updatePan(d.delta, d.localPosition, handleTouch);
+      await ffi.cursorModel.updatePan(_movement(d), d.localPosition, handleTouch);
     }
   }
 
@@ -352,6 +378,7 @@ class _RawTouchGestureDetectorRegionState
   }
 
   onOneFingerPanStart(BuildContext context, DragStartDetails d) async {
+    _pointer.reset();
     final TapDownDetails? lastTapDownDetails = _lastTapDownDetails;
     _lastTapDownDetails = null;
     lastDeviceKind = d.kind ?? lastDeviceKind;
@@ -387,6 +414,7 @@ class _RawTouchGestureDetectorRegionState
       }
       // In relative mouse mode, skip mouse down - only send movement via sendMobileRelativeMouseMove
       if (!inputModel.relativeMouseMode.value) {
+        _click(firm: true);
         await inputModel.sendMouse('down', MouseButtons.left);
       }
       await ffi.cursorModel.move(d.localPosition.dx, d.localPosition.dy);
@@ -417,7 +445,7 @@ class _RawTouchGestureDetectorRegionState
     if (inputModel.relativeMouseMode.value) {
       await inputModel.sendMobileRelativeMouseMove(d.delta.dx, d.delta.dy);
     } else {
-      await ffi.cursorModel.updatePan(d.delta, d.localPosition, handleTouch);
+      await ffi.cursorModel.updatePan(_movement(d), d.localPosition, handleTouch);
     }
   }
 
@@ -442,6 +470,9 @@ class _RawTouchGestureDetectorRegionState
   // stuck in the "started" state and cause issues such as the Magic Mouse
   // double-click problem on iPad with magic mouse.
   onOneFingerPanCancel() {
+    if (_homeInput && _touchModePanStarted && !inputModel.relativeMouseMode.value) {
+      inputModel.sendMouse('up', MouseButtons.left);
+    }
     _touchModePanStarted = false;
   }
 
@@ -532,7 +563,8 @@ class _RawTouchGestureDetectorRegionState
     }
   }
 
-  get onHoldDragCancel => null;
+  GestureDragCancelCallback? get onHoldDragCancel =>
+      _homeInput ? () => onHoldDragEnd(DragEndDetails()) : null;
   get onThreeFingerVerticalDragUpdate => ffi.ffiModel.isPeerAndroid
       ? null
       : (d) {
@@ -576,7 +608,7 @@ class _RawTouchGestureDetectorRegionState
       // Customized
       HoldTapMoveGestureRecognizer:
           GestureRecognizerFactoryWithHandlers<HoldTapMoveGestureRecognizer>(
-              () => HoldTapMoveGestureRecognizer(),
+              () => HoldTapMoveGestureRecognizer(releaseOnLift: _homeInput),
               (instance) => instance
                 ..onHoldDragStart = onHoldDragStart
                 ..onHoldDragUpdate = onHoldDragUpdate
